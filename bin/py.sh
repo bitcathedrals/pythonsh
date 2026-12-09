@@ -16,7 +16,6 @@ PYTHONSH_SYSTEM=$(uname)
 PYTHON_ARCH=""
 PYTHON_ARCH_COMMAND=""
 
-EMACS_BREW="/opt/emacs/"
 DEP_BREW="/opt/dependencies/"
 
 case $PYTHONSH_SYSTEM in
@@ -491,34 +490,6 @@ case $1 in
     echo "pythonsh version is: 1.1.1"
     ;;
   "tools-python")
-    # attempt to install git flow
-
-    if [[ `uname` == "Darwin" ]]
-    then
-      if command -v brew >/dev/null 2>&1
-      then
-        brew install git-flow-avh
-      else
-        if command -v ports >/dev/null 2>&1
-        then
-          ports install git-flow-avh
-        else
-          echo "pythonsh: tools-python - cannot find a way to install git-flow: brew,ports"
-        fi
-      fi
-    else
-      if command -v apt >/dev/null 2>&1
-      then
-        if command -v doas >/dev/null 2>&1
-        then
-          doas apt install git-flow libbz2-dev liblzma-dev libncurses-dev libreadline-dev libssl-dev libsqlite3-dev libffi-dev gcc autoconf automake libtool autotools-dev make zlib1g zlib1g-dev
-        else
-          sudo apt install git-flow libbz2-dev liblzma-dev libncurses-dev libreadline-dev libssl-dev libsqlite3-dev libffi-dev gcc autoconf automake libtool autotools-dev make zlib1g zlib1g-dev
-        fi
-      else
-        echo "pythonsh: tools-python - cannot find a way to install git-flow: all I know is apt"
-      fi
-    fi
 
     echo >/dev/stderr "pythonsh: installing tools for python"
 
@@ -549,27 +520,7 @@ case $1 in
       (cd $VIRTUAL && export PREFIX="$TOOLS/local" && ./install.sh)
     fi
     ;;
-  "dependencies-init")
-    test -d /opt/dependencies || sudo mkdir -p /opt/dependencies
-    curl -L https://github.com/Homebrew/brew/tarball/master >/tmp/brew.xz
-    sudo tar xJf /tmp/brew.xz --strip 1 -C /opt/dependencies
-    sudo chown -R mattie /opt/dependencies
-  ;;
-
-  "dependencies-upgrade")
-    eval $(${DEP_BREW}bin/brew shellenv)
-
-    $PYTHON_ARCH_COMMAND brew update
-    $PYTHON_ARCH_COMMAND brew upgrade
-  ;;
-
-  "dependencies-install")
-    shift
-
-    eval $(${DEP_BREW}bin/brew shellenv)
-    $PYTHON_ARCH_COMMAND brew install $*
-  ;;
-
+ 
   "dependencies-python")
     DEPS="gnutls openssl readline ncurses gcc autoconf automake libtool pkg-config gettext"
 
