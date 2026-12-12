@@ -627,7 +627,7 @@ case $1 in
 
     echo >/dev/stderr "pythonsh: bootstrap Pipfile = $pipfile"
 
-    pyenv exec python -m pip install pipenv ; PIPENV_PIPFILE="$pipfile" pyenv exec pipenv install --dev
+    pyenv exec python -m pip install pipenv ; PIPENV_PIPFILE="$pipfile" pyenv exec pipenv install --clear --dev
     ;;
   "bootstrap")
     $0 minimal || exit 1
