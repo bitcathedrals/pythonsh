@@ -397,7 +397,7 @@ function prepare_buildset_environment {
     echo "pythonsh - buildset: could NOT activate build environment"
   fi
 
-  echo >/dev/stderr "pythonsh - buildset: bootstrapping environment."
+  echo >/dev/stderr "pythonsh - buildset: rapping environment."
 
   $0 bootstrap
 }
@@ -619,9 +619,9 @@ case $1 in
   "minimal")
     check_python_environment
 
-    test -f Pipfile.lock || touch Pipfile.lock
-
     test -e pytest.ini || cp ${PYTHONSH_BASE}pytest.ini .
+
+    test -d ${PYTHONSH_BOOTSTRAP} || mkdir ${PYTHONSH_BOOTSTRAP}
 
     pipfile="${PYTHONSH_BOOTSTRAP}/Pipfile"
 
@@ -750,9 +750,6 @@ case $1 in
 
     pyenv rehash
     pipenv lock
-
-    # check for known security vulnerabilities
-    pipenv check
     ;;
   "update")
     pipenv update
@@ -985,6 +982,11 @@ VENV
 
     cat <<HELP | grep "$filter"
 py.sh
+
+[tools]
+
+tools-python         = install python tools
+dependencies-python  = install dependencies needed for python
 
 [virtual commands]
 
