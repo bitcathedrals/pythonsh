@@ -658,6 +658,9 @@ case $1 in
 
     echo >/dev/stderr "pythonsh: test-deps complete"
     ;;
+  "emacs-install")
+      pipenv install --dev python-lsp-server
+    ;;
   "pipfile")
     find_deps
     find_catpip
@@ -987,6 +990,8 @@ py.sh
 
 tools-python         = install python tools
 dependencies-python  = install dependencies needed for python
+
+emacs-install        = install emacs language server support
 
 [virtual commands]
 
