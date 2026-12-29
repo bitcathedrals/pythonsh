@@ -9,4 +9,5 @@ docs/*.tex
 docs/*.log
 docs/*.pdf
 
+bootstrap/Pipfile.lock
 

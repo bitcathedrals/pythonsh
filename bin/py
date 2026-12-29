@@ -262,8 +262,8 @@ function install_project_virtualenv {
   echo "pythonsh: building environment: $ENV_ONE from $BEST_VERSION"
 
   install_virtualenv $BEST_VERSION $ENV_ONE
-   
-   if [[ $? -ne 0 ]]
+
+  if [[ $? -ne 0 ]]
    then
      exit 1
   fi
@@ -734,6 +734,10 @@ case $1 in
     exec pyenv exec $@
     ;;
 
+  "pylsp")
+      shift
+   exec $0 run pylsp $@
+   ;;
   #
   # packages
   #
