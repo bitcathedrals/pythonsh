@@ -39,18 +39,17 @@ if [[ -f python.sh ]]
 then
     source python.sh
 else
-    echo >/dev/stderr "py.sh: WARNING python.sh configuration not found in current directory... all python commands will break!"
+    echo >/dev/stderr "py.sh: WARNING py.sh configuration not found in current directory... all python commands will break!"
 fi
-
 
 if [[ -z $VIRTUAL_PREFIX ]]
 then
-    echo >/dev/stderr "py.sh: WARNING - VIRTUAL_PREFIX not set, python commands will not work!"
+    echo >/dev/stderr "py.sh: WARNING - VIRTUAL_PREFIX not set in ./python.sh, py commands will not work!"
 fi
 
 if [[ -z $PYTHON_VERSION ]]
 then
-    echo >/dev/stderr "py.sh: WARNING - PYTHON_VERSION not set - python commands will not work!"
+    echo >/dev/stderr "py.sh: WARNING - PYTHON_VERSION not set in ./python.sh - py commands will not work!"
 fi
 
 export PIPENV_VERBOSITY=-1
@@ -251,7 +250,7 @@ function install_project_virtualenv {
     echo "pythonsh: install_project_virtualenv one = $ENV_ONE two = $ENV_TWO three = $ENV_THREE"
 
     install_virtualenv_python $VERSION
-    
+
     if [[ $? -ne 0 ]]
     then
         exit 1
@@ -520,7 +519,6 @@ case $1 in
             (cd $VIRTUAL && export PREFIX="$TOOLS/local" && ./install.sh)
         fi
         ;;
-    
     "dependencies-python")
         DEPS="gnutls openssl readline ncurses gcc autoconf automake libtool pkg-config gettext"
 
@@ -703,6 +701,10 @@ case $1 in
         shift
         remove_src
         pyenv exec python -c "import sys; print(sys.path)"
+        ;;
+    "exec")
+        shift
+        pyenv exec $@
         ;;
     "python")
         shift
