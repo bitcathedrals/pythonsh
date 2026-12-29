@@ -19,865 +19,865 @@ PYTHON_ARCH_COMMAND=""
 DEP_BREW="/opt/dependencies/"
 
 case $PYTHONSH_SYSTEM in
-  "Darwin")
-    PYTHONSH_BREW="/opt/dependencies"
+    "Darwin")
+        PYTHONSH_BREW="/opt/dependencies"
 
-    if which arch >/dev/null 2>&1
-    then
-      PYTHON_ARCH=$(arch)
+        if which arch >/dev/null 2>&1
+        then
+            PYTHON_ARCH=$(arch)
 
-      if [[ $PYTHONSH_ARCH == "arm64" ]]
-      then
-        PYTHON_ARCH_COMMAND="arch -arm64"
-      fi
-    fi
-  ;;
+            if [[ $PYTHONSH_ARCH == "arm64" ]]
+            then
+                PYTHON_ARCH_COMMAND="arch -arm64"
+            fi
+        fi
+        ;;
 esac
 
 # load local pythonsh configuaration
 if [[ -f python.sh ]]
 then
-  source python.sh
+    source python.sh
 else
-  echo >/dev/stderr "py.sh: WARNING python.sh configuration not found in current directory... all python commands will break!"
+    echo >/dev/stderr "py.sh: WARNING python.sh configuration not found in current directory... all python commands will break!"
 fi
 
 
 if [[ -z $VIRTUAL_PREFIX ]]
 then
-  echo >/dev/stderr "py.sh: WARNING - VIRTUAL_PREFIX not set, python commands will not work!"
+    echo >/dev/stderr "py.sh: WARNING - VIRTUAL_PREFIX not set, python commands will not work!"
 fi
 
 if [[ -z $PYTHON_VERSION ]]
 then
-  echo >/dev/stderr "py.sh: WARNING - PYTHON_VERSION not set - python commands will not work!"
+    echo >/dev/stderr "py.sh: WARNING - PYTHON_VERSION not set - python commands will not work!"
 fi
 
 export PIPENV_VERBOSITY=-1
 
 function add_src {
-  site=`pyenv exec python -c 'import site; print(site.getsitepackages()[0])'`
+    site=`pyenv exec python -c 'import site; print(site.getsitepackages()[0])'`
 
-  echo "include_src: setting dev.pth in $site/dev.pth"
+    echo "include_src: setting dev.pth in $site/dev.pth"
 
-  test -d $site || mkdir -p $site
+    test -d $site || mkdir -p $site
 
-  cat python.paths | grep -E '^/' >"$site/dev.pth"
-  cat python.paths | grep -v -E '^/' | tr -s '\n' | sed -e "s,^,$PWD/," >>"$site/dev.pth"
+    cat python.paths | grep -E '^/' >"$site/dev.pth"
+    cat python.paths | grep -v -E '^/' | tr -s '\n' | sed -e "s,^,$PWD/," >>"$site/dev.pth"
 }
 
 function remove_src {
-  site=`pyenv exec python -c 'import site; print(site.getsitepackages()[0])'`
+    site=`pyenv exec python -c 'import site; print(site.getsitepackages()[0])'`
 
-  echo "remove_src: removing dev.pth from $site/dev.pth"
+    echo "remove_src: removing dev.pth from $site/dev.pth"
 
-  test -f "$site/dev.pth" && rm "$site/dev.pth"
+    test -f "$site/dev.pth" && rm "$site/dev.pth"
 }
 
 function setup_pyenv {
-  TOOLS=$HOME/tools
-  PYENV_ROOT="$TOOLS/pyenv"
+    TOOLS=$HOME/tools
+    PYENV_ROOT="$TOOLS/pyenv"
 
-  PATH="$TOOLS/local/bin:$PATH"
-  PATH="$PYENV_ROOT/bin:$PATH"
-  PATH="$PYENV_ROOT/libexec:$PATH"
+    PATH="$TOOLS/local/bin:$PATH"
+    PATH="$PYENV_ROOT/bin:$PATH"
+    PATH="$PYENV_ROOT/libexec:$PATH"
 
-  export PYENV_ROOT PATH
+    export PYENV_ROOT PATH
 
-  if ! command -v pyenv >/dev/null 2>&1
-  then
-    echo >/dev/stderr "py.sh: pyenv not found! will continue, but python commands will fail."
-    return 1
-  fi
+    if ! command -v pyenv >/dev/null 2>&1
+    then
+        echo >/dev/stderr "py.sh: pyenv not found! will continue, but python commands will fail."
+        return 1
+    fi
 
-  eval "$(pyenv init -)"
+    eval "$(pyenv init -)"
 
-  if [[ $? -gt 0 ]]
-  then
-    echo >/dev/stderr "py.sh: pyenv init --shell. FAILED!"
-    return 2
-  fi
+    if [[ $? -gt 0 ]]
+    then
+        echo >/dev/stderr "py.sh: pyenv init --shell. FAILED!"
+        return 2
+    fi
 
-  return 0
+    return 0
 }
 
 setup_pyenv
 
 if [[ $? -eq 2 ]]
 then
-  echo >/dev/stderr "py.sh: setup_pyenv had a hard fail. exiting!"
-  exit 1
+    echo >/dev/stderr "py.sh: setup_pyenv had a hard fail. exiting!"
+    exit 1
 fi
 
 function deactivate_if_needed {
-  ver=$(pyenv version)
+    ver=$(pyenv version)
 
-  echo "$ver" | cut -d ' ' -f 1 | grep -v 'system'
+    echo "$ver" | cut -d ' ' -f 1 | grep -v 'system'
 
-  if [[ $? -gt 0 ]]
-  then
+    if [[ $? -gt 0 ]]
+    then
+        return 0
+    fi
+
+    eval $(pyenv-sh-deactivate "${virt}")
+
+    if [[ $? -ne 0 ]]
+    then
+        echo >/dev/stderr "pythonsh: deactivate of $ver failed!"
+        return 1
+    fi
+
     return 0
-  fi
-
-  eval $(pyenv-sh-deactivate "${virt}")
-
-  if [[ $? -ne 0 ]]
-  then
-    echo >/dev/stderr "pythonsh: deactivate of $ver failed!"
-    return 1
-  fi
-
-  return 0
 }
 
 function latest_virtualenv_python {
-  VERSION=$1
+    VERSION=$1
 
-  LATEST_PYTHON=`pyenv versions | tr -s ' ' | sed -e 's,^ ,,' | cut -d '/' -f 1 | grep -E '[0-9]+\.[0-9]+\.[0-9]+' | sort -u -V -r | head -n 1`
-  export LATEST_PYTHON
+    LATEST_PYTHON=`pyenv versions | tr -s ' ' | sed -e 's,^ ,,' | cut -d '/' -f 1 | grep -E '[0-9]+\.[0-9]+\.[0-9]+' | sort -u -V -r | head -n 1`
+    export LATEST_PYTHON
 
-  echo "Python Latest Version: ${LATEST_PYTHON}"
+    echo "Python Latest Version: ${LATEST_PYTHON}"
 
-  return 0
+    return 0
 }
 
 function candidate_virtualenv_python {
-  VERSION=$1
+    VERSION=$1
 
-  CANDIDATE_PYTHON=`pyenv install -l | tr -s ' ' | sed -e 's,^ ,,' | grep -E "^$VERSION" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -u -V -r | head -n 1`
-  export CANDIDATE_PYTHON
+    CANDIDATE_PYTHON=`pyenv install -l | tr -s ' ' | sed -e 's,^ ,,' | grep -E "^$VERSION" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -u -V -r | head -n 1`
+    export CANDIDATE_PYTHON
 
-  echo "Python Candidate version: ${CANDIDATE_PYTHON}"
+    echo "Python Candidate version: ${CANDIDATE_PYTHON}"
 
-  return 0
+    return 0
 }
 
 function show_all_python_versions {
-  pyenv install -l | sed -e 's,^ *,,' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -u -V
+    pyenv install -l | sed -e 's,^ *,,' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -u -V
 }
 
 function install_virtualenv_python {
-  deactivate_if_needed || return 1
+    deactivate_if_needed || return 1
 
-  # update the latest versions that build
-  cd $PYENV_ROOT && git pull
+    # update the latest versions that build
+    cd $PYENV_ROOT && git pull
 
-  VERSION=$1
+    VERSION=$1
 
-  candidate_virtualenv_python $VERSION
+    candidate_virtualenv_python $VERSION
 
-  BEST_PYTHON=$VERSION
-  BEST_VERSION=$CANDIDATE_PYTHON
+    BEST_PYTHON=$VERSION
+    BEST_VERSION=$CANDIDATE_PYTHON
 
-  echo "pythonsh: attempting install of python $BEST_PYTHON version $BEST_VERSION"
-  VERSION_LOCATION="${PYENV_ROOT}/versions/${CANDIDATE_PYTHON}"
+    echo "pythonsh: attempting install of python $BEST_PYTHON version $BEST_VERSION"
+    VERSION_LOCATION="${PYENV_ROOT}/versions/${CANDIDATE_PYTHON}"
 
-  CC="gcc"
+    CC="gcc"
 
-  case $PYTHONSH_SYSTEM in
-    "Darwin")
-      eval $(${PYTHONSH_BREW}/bin/brew shellenv)
-      CC="clang"
-      export DYLD_LIBRARY_PATH="${VERSION_LOCATION}/lib:${DYLD_LIBRARY_PATH}"
-    ;;
-  esac
+    case $PYTHONSH_SYSTEM in
+        "Darwin")
+            eval $(${PYTHONSH_BREW}/bin/brew shellenv)
+            CC="clang"
+            export DYLD_LIBRARY_PATH="${VERSION_LOCATION}/lib:${DYLD_LIBRARY_PATH}"
+            ;;
+    esac
 
-  CPPFLAGS="-I${VERSION_LOCATION}/include" 
-  LDFLAGS="-L${VERSION_LOCATION}/lib"
+    CPPFLAGS="-I${VERSION_LOCATION}/include" 
+    LDFLAGS="-L${VERSION_LOCATION}/lib"
 
-  PATH="${VERSION_LOCATION}/bin:${PATH}"
+    PATH="${VERSION_LOCATION}/bin:${PATH}"
 
-  export PPFLAGS LDFLAGS CC PATH BEST_PYTHON BEST_VERSION
+    export PPFLAGS LDFLAGS CC PATH BEST_PYTHON BEST_VERSION
 
-  echo "Updating Python interpreter: ${BEST_VERSION}"
+    echo "Updating Python interpreter: ${BEST_VERSION}"
 
- (
-    eval $PYTHONSH_ARCH pyenv install -v --skip-existing $BEST_VERSION
-    compile_status=$?
+    (
+        eval $PYTHONSH_ARCH pyenv install -v --skip-existing $BEST_VERSION
+        compile_status=$?
 
-    if [[ $compile_status -ne 0 ]]
-    then
-    echo "pythonsh: pyenv install $BEST_VERSION FAILED with code $compile_status"
+        if [[ $compile_status -ne 0 ]]
+        then
+            echo "pythonsh: pyenv install $BEST_VERSION FAILED with code $compile_status"
 
-      echo "ARCH is: $PYTHON_ARCH"
+            echo "ARCH is: $PYTHON_ARCH"
 
-      echo "Compile Version is: $BEST_VERSION"
-      echo "PATH for $VERSION is: $PATH"
-      echo "CONFIGURE_OPTS is: $CONFIGURE_OPTS"
-      echo "SSL_LOCATION is: $SSL_LOCATION"
+            echo "Compile Version is: $BEST_VERSION"
+            echo "PATH for $VERSION is: $PATH"
+            echo "CONFIGURE_OPTS is: $CONFIGURE_OPTS"
+            echo "SSL_LOCATION is: $SSL_LOCATION"
 
-      return 1
-    fi
+            return 1
+        fi
 
-    echo "pythonsh: Success! version = ${BEST_VERSION}"
-    latest_virtualenv_python $BEST_VERSION
-  )
+        echo "pythonsh: Success! version = ${BEST_VERSION}"
+        latest_virtualenv_python $BEST_VERSION
+    )
 
-  return 0
+    return 0
 }
 
 function install_virtualenv {
-  LATEST=$1
-  NAME=$2
+    LATEST=$1
+    NAME=$2
 
-  echo "pythonsh: installing virtualenv $NAME"
+    echo "pythonsh: installing virtualenv $NAME"
 
-  pyenv virtualenvs | grep "$NAME" >/dev/null
-  if [[ $? -eq 0 ]]
-  then
-    echo "pythonsh: deleting existing virtual environment $NAME"
-    pyenv virtualenv-delete $NAME
-  fi
+    pyenv virtualenvs | grep "$NAME" >/dev/null
+    if [[ $? -eq 0 ]]
+    then
+        echo "pythonsh: deleting existing virtual environment $NAME"
+        pyenv virtualenv-delete $NAME
+    fi
 
-  pyenv virtualenv "$LATEST" "$NAME"
+    pyenv virtualenv "$LATEST" "$NAME"
 
-  if [[ $? -ne 0 ]]
-  then
-    echo "virtualenv $LATEST $NAME - FAILED!"
-    return 1
-  fi
+    if [[ $? -ne 0 ]]
+    then
+        echo "virtualenv $LATEST $NAME - FAILED!"
+        return 1
+    fi
 
-  echo "virtualenv $NAME done."
-  return 0
+    echo "virtualenv $NAME done."
+    return 0
 }
 
 function install_project_virtualenv {
-  VERSION=$1
+    VERSION=$1
 
-  ENV_ONE=$2
-  ENV_TWO=$3
-  ENV_THREE=$4
+    ENV_ONE=$2
+    ENV_TWO=$3
+    ENV_THREE=$4
 
-  echo "pythonsh: install_project_virtualenv one = $ENV_ONE two = $ENV_TWO three = $ENV_THREE"
+    echo "pythonsh: install_project_virtualenv one = $ENV_ONE two = $ENV_TWO three = $ENV_THREE"
 
-  install_virtualenv_python $VERSION
-  
-  if [[ $? -ne 0 ]]
-  then
-    exit 1
-  fi
+    install_virtualenv_python $VERSION
+    
+    if [[ $? -ne 0 ]]
+    then
+        exit 1
+    fi
 
-  echo "creating project virtual environments from $BEST_VERSION"
+    echo "creating project virtual environments from $BEST_VERSION"
 
-  echo "pythonsh: building environment: $ENV_ONE from $BEST_VERSION"
+    echo "pythonsh: building environment: $ENV_ONE from $BEST_VERSION"
 
-  install_virtualenv $BEST_VERSION $ENV_ONE
-
-  if [[ $? -ne 0 ]]
-   then
-     exit 1
-  fi
-
-  if [[ -n $ENV_TWO ]]
-  then
-    echo "pythonsh: building environment: ${ENV_TWO} from $BEST_VERSION"
-
-    install_virtualenv $BEST_VERSION $ENV_TWO
+    install_virtualenv $BEST_VERSION $ENV_ONE
 
     if [[ $? -ne 0 ]]
     then
-      exit 1
+        exit 1
     fi
-  fi
 
-  if [[ -n $ENV_THREE ]]
-  then
-    echo "pythonsh: building environment: ${ENV_THREE} from $BEST_VERSION"
-
-    install_virtualenv $BEST_VERSION $ENV_THREE
-
-    if [[ $? -ne 0 ]]
+    if [[ -n $ENV_TWO ]]
     then
-      exit 1
-    fi
-  fi
+        echo "pythonsh: building environment: ${ENV_TWO} from $BEST_VERSION"
 
-  return 0
+        install_virtualenv $BEST_VERSION $ENV_TWO
+
+        if [[ $? -ne 0 ]]
+        then
+            exit 1
+        fi
+    fi
+
+    if [[ -n $ENV_THREE ]]
+    then
+        echo "pythonsh: building environment: ${ENV_THREE} from $BEST_VERSION"
+
+        install_virtualenv $BEST_VERSION $ENV_THREE
+
+        if [[ $? -ne 0 ]]
+        then
+            exit 1
+        fi
+    fi
+
+    return 0
 }
 
 function find_deps {
-  pipdirs="${PYTHONSH_BASE}/bootstrap"
+    pipdirs="${PYTHONSH_BASE}/bootstrap"
 
-  if [[ -z $SOURCE ]]
-  then
-    echo "pythonsh: warning no SOURCE setting in python.sh file. Rerun pipfile command to generate a new Pipfile"
-    return 0
-  fi
-
-  for dep_dir in $(ls ${SOURCE} 2>/dev/null)
-  do
-    dep_dir="${SOURCE}/$dep_dir"
-
-    echo >/dev/stderr "pythonsh find_deps: searching - ${dep_dir}"
-
-    repos=`ls 2>/dev/null ${dep_dir}/*.pypi  | sed -e s,\s*,,g`
-
-    if [[ -f "${dep_dir}/Pipfile" || -n $repos ]]
+    if [[ -z $SOURCE ]]
     then
-      echo >/dev/stderr "pythonsh find_deps: found pipdir - ${dep_dir}"
-      pipdirs="${pipdirs} ${dep_dir}"
+        echo "pythonsh: warning no SOURCE setting in python.sh file. Rerun pipfile command to generate a new Pipfile"
+        return 0
     fi
-  done
 
-  site_dir=$(pyenv exec python -m site | grep 'site-packages' | grep -v USER_SITE | sed -e 's,^ *,,' | sed -e s/,//g | sed -e s/\'//g)
+    for dep_dir in $(ls ${SOURCE} 2>/dev/null)
+    do
+        dep_dir="${SOURCE}/$dep_dir"
 
-  echo >/dev/stderr "pipfile: using site dir: \"${site_dir}\""
+        echo >/dev/stderr "pythonsh find_deps: searching - ${dep_dir}"
 
-  for dep_dir in $(ls "${site_dir}" 2>/dev/null)
-  do
-    dep_dir=${site_dir}/$dep_dir
+        repos=`ls 2>/dev/null ${dep_dir}/*.pypi  | sed -e s,\s*,,g`
 
-    if [[ ! `basename $dep_dir` == 'examples' ]]
-    then
-      repos=`ls 2>/dev/null ${dep_dir}/*.pypi | sed -e s,\s*,,g`
+        if [[ -f "${dep_dir}/Pipfile" || -n $repos ]]
+        then
+            echo >/dev/stderr "pythonsh find_deps: found pipdir - ${dep_dir}"
+            pipdirs="${pipdirs} ${dep_dir}"
+        fi
+    done
 
-      if [[ -f "${dep_dir}/Pipfile" || -n $repos ]]
-      then
-        pipdirs="${pipdirs} ${dep_dir}"
-      fi
-    fi
-  done
+    site_dir=$(pyenv exec python -m site | grep 'site-packages' | grep -v USER_SITE | sed -e 's,^ *,,' | sed -e s/,//g | sed -e s/\'//g)
 
-  echo >/dev/stderr "pythonsh find_deps: procesing dirs: $pipdirs"
+    echo >/dev/stderr "pipfile: using site dir: \"${site_dir}\""
+
+    for dep_dir in $(ls "${site_dir}" 2>/dev/null)
+    do
+        dep_dir=${site_dir}/$dep_dir
+
+        if [[ ! `basename $dep_dir` == 'examples' ]]
+        then
+            repos=`ls 2>/dev/null ${dep_dir}/*.pypi | sed -e s,\s*,,g`
+
+            if [[ -f "${dep_dir}/Pipfile" || -n $repos ]]
+            then
+                pipdirs="${pipdirs} ${dep_dir}"
+            fi
+        fi
+    done
+
+    echo >/dev/stderr "pythonsh find_deps: procesing dirs: $pipdirs"
 }
 
 function find_catpip {
-  catpip="${PYTHONSH_UTILS}/catpip.py"
+    catpip="${PYTHONSH_UTILS}/catpip.py"
 
-  if command -v catpip >/dev/null 2>&1
-  then
-    echo >/dev/stderr "pipfile: using installed catpip: catpip"
-    catpip="catpip"
-  elif [[ -f ${catpip} ]]
-  then
-    echo >/dev/stderr "pipfile: using distributed catpip: ${catpip}"
-  else
-    echo >/dev/stderr "pythonsh: (pipfile): can\'t find catpip.py... exiting with error."
-    exit 1
-  fi
+    if command -v catpip >/dev/null 2>&1
+    then
+        echo >/dev/stderr "pipfile: using installed catpip: catpip"
+        catpip="catpip"
+    elif [[ -f ${catpip} ]]
+    then
+        echo >/dev/stderr "pipfile: using distributed catpip: ${catpip}"
+    else
+        echo >/dev/stderr "pythonsh: (pipfile): can\'t find catpip.py... exiting with error."
+        exit 1
+    fi
 }
 
 function deactivate_any {
-  current=`pyenv version | grep -v -E '^system'`
+    current=`pyenv version | grep -v -E '^system'`
 
-  if [[ -n $current ]]
-  then
-    echo "deactivating current release: $current"
-    pyenv deactivate
-  else
-    echo "no virtualenv active"
-  fi
+    if [[ -n $current ]]
+    then
+        echo "deactivating current release: $current"
+        pyenv deactivate
+    else
+        echo "no virtualenv active"
+    fi
 }
 
 function prepare_buildset_environment {
-  echo >/dev/stderr "pythonsh - buildset: creating virtualenv"
+    echo >/dev/stderr "pythonsh - buildset: creating virtualenv"
 
-  deactivate_any
+    deactivate_any
 
-  build_env="${VIRTUAL_PREFIX}_build"
+    build_env="${VIRTUAL_PREFIX}_build"
 
-  if pyenv virtualenvs | grep $build_env
-  then
-    echo >/dev/stderr "deleting previous buildset environment $build_env"
-    pyenv virtualenv-delete $build_env
-  fi
+    if pyenv virtualenvs | grep $build_env
+    then
+        echo >/dev/stderr "deleting previous buildset environment $build_env"
+        pyenv virtualenv-delete $build_env
+    fi
 
-  if install_project_virtualenv $PYTHON_VERSION $build_env
-  then
-    echo "buildset environment created: $build_env"
-  else
-    echo "ERROR: creating virtual environment $build_env"
-    exit 1
-  fi
+    if install_project_virtualenv $PYTHON_VERSION $build_env
+    then
+        echo "buildset environment created: $build_env"
+    else
+        echo "ERROR: creating virtual environment $build_env"
+        exit 1
+    fi
 
-  if pyenv activate "$build_env"
-  then
-    echo "pythonsh - buildset: activated build environement."
-  else
-    echo "pythonsh - buildset: could NOT activate build environment"
-  fi
+    if pyenv activate "$build_env"
+    then
+        echo "pythonsh - buildset: activated build environement."
+    else
+        echo "pythonsh - buildset: could NOT activate build environment"
+    fi
 
-  echo >/dev/stderr "pythonsh - buildset: rapping environment."
+    echo >/dev/stderr "pythonsh - buildset: rapping environment."
 
-  $0 bootstrap
+    $0 bootstrap
 }
 
 function build_buildset {
-  echo >/dev/stderr "pythonsh - buildset: starting buildset $VERSION"
+    echo >/dev/stderr "pythonsh - buildset: starting buildset $VERSION"
 
-  prepare_buildset_environment
+    prepare_buildset_environment
 
-  echo >/dev/stderr "pythonsh - buildset: building project wheel."
-  $0 build
+    echo >/dev/stderr "pythonsh - buildset: building project wheel."
+    $0 build
 
-  echo >/dev/stderr "pythonsh - buildset: starting set build in $setdir"
+    echo >/dev/stderr "pythonsh - buildset: starting set build in $setdir"
 
-  setdir=buildset
+    setdir=buildset
 
-  if [[ -d $setdir ]]
-  then
-    rm -r $setdir
-    mkdir $setdir
-  else
-    mkdir $setdir
-  fi
-
-  mkset="pyutils/mkset.py"
-
-  if [[ -f $mkset ]]
-  then
-    echo >/dev/stderr "pythonsh - buildset: using $mkset"
-  else
-    mkset="pythonsh/pyutils/mkset.py"
-    echo >/dev/stderr "pythonsh - buildset: using $mkset"
-  fi
-
-  site=`pyenv exec python -c 'import site; print(site.getsitepackages()[0])'`
-  echo >/dev/stderr "pythonsh - buildset: copying out packages: $site"
-
-  for pkg in $(pyenv exec python $mkset)
-  do
-    pkg=`echo $pkg | sed -e 's,^\\s*,,'`
-
-    if [[ -z "$pkg" ]]
+    if [[ -d $setdir ]]
     then
-      continue
+        rm -r $setdir
+        mkdir $setdir
+    else
+        mkdir $setdir
     fi
 
-    echo >/dev/stderr "pythonsh - buildset: copying $pkg"
-    cp -R $site/$pkg $setdir/
-  done
+    mkset="pyutils/mkset.py"
 
-  dist=$PWD/dist/
-  test -d $dist || mkdir $dist
+    if [[ -f $mkset ]]
+    then
+        echo >/dev/stderr "pythonsh - buildset: using $mkset"
+    else
+        mkset="pythonsh/pyutils/mkset.py"
+        echo >/dev/stderr "pythonsh - buildset: using $mkset"
+    fi
 
-  for pkg in $(ls dist/*.whl)
-  do
-    echo >/dev/stderr "pythonsh - buildset: installing built package: $pkg"
-    (cd $setdir && unzip $pkg)
-  done
+    site=`pyenv exec python -c 'import site; print(site.getsitepackages()[0])'`
+    echo >/dev/stderr "pythonsh - buildset: copying out packages: $site"
 
-  find $setdir -name '*.pypi' -print | xargs rm
-  find $setdir -name 'Pipfile' -print | xargs rm
+    for pkg in $(pyenv exec python $mkset)
+    do
+        pkg=`echo $pkg | sed -e 's,^\\s*,,'`
 
-  buildset=$dist/${BUILD_NAME}-set-${VERSION}-py3-none-any.whl
+        if [[ -z "$pkg" ]]
+        then
+            continue
+        fi
 
-  (cd $setdir && zip -r $buildset *)
+        echo >/dev/stderr "pythonsh - buildset: copying $pkg"
+        cp -R $site/$pkg $setdir/
+    done
 
-  echo "buildset done! $buildset"
+    dist=$PWD/dist/
+    test -d $dist || mkdir $dist
+
+    for pkg in $(ls dist/*.whl)
+    do
+        echo >/dev/stderr "pythonsh - buildset: installing built package: $pkg"
+        (cd $setdir && unzip $pkg)
+    done
+
+    find $setdir -name '*.pypi' -print | xargs rm
+    find $setdir -name 'Pipfile' -print | xargs rm
+
+    buildset=$dist/${BUILD_NAME}-set-${VERSION}-py3-none-any.whl
+
+    (cd $setdir && zip -r $buildset *)
+
+    echo "buildset done! $buildset"
 }
 
 function check_python_environment {
-  if $0 virtual-current
-  then
-    echo ">>>virtual environment found"
-  else
-    echo "ERROR: no virtual environment activated!"
-    exit 1
-  fi
+    if $0 virtual-current
+    then
+        echo ">>>virtual environment found"
+    else
+        echo "ERROR: no virtual environment activated!"
+        exit 1
+    fi
 
-  if pyenv exec python --version >/dev/null 2>&1
-  then
-    echo ">>> pyenv python found."
-  else
-    echo ">>> pyenv python NOT FOUND! exiting now!"
-    exit 1
-  fi
+    if pyenv exec python --version >/dev/null 2>&1
+    then
+        echo ">>> pyenv python found."
+    else
+        echo ">>> pyenv python NOT FOUND! exiting now!"
+        exit 1
+    fi
 }
 
 case $1 in
-  "version")
-    echo "pythonsh version is: 1.1.1"
-    ;;
-  "tools-python")
-
-    echo >/dev/stderr "pythonsh: installing tools for python"
-
-    TOOLS="$HOME/tools/"
-    PYENV_ROOT="$TOOLS/pyenv"
-
-    test -d "$TOOLS/local" || mkdir -p "$TOOLS/local"
-
-    if test -d $PYENV_ROOT && test -d $PYENV_ROOT/.git
-    then
-      echo >/dev/stderr "pythonsh: updating PYENV_ROOT=${PYENV_ROOT}"
-      (cd $PYENV_ROOT && git pull)
-    else
-      echo /dev/stderr "pythonsh: cloning pyenv into PYENV_ROOT=${PYENV_ROOT}"
-      git clone https://github.com/pyenv/pyenv.git $PYENV_ROOT
-    fi
-
-    VIRTUAL="$TOOLS/pyenv-virtual"
-    echo >/dev/stderr "pythonsh: installing pyenv-virtual for UNIX in ${VIRTUAL}"
-
-    if test -d $VIRTUAL && test -d "$VIRTUAL/.git"
-    then
-      echo >/dev/stderr "pythonsh: updating pyenv-virtual"
-      (cd $VIRTUAL && git pull && export PREFIX="$TOOLS/local" && ./install.sh)
-    else
-      echo >/dev/stderr "pythonsh: cloning pyenv-virtual into ${VIRTUAL}"
-      git clone https://github.com/pyenv/pyenv-virtualenv.git $VIRTUAL
-      (cd $VIRTUAL && export PREFIX="$TOOLS/local" && ./install.sh)
-    fi
-    ;;
- 
-  "dependencies-python")
-    DEPS="gnutls openssl readline ncurses gcc autoconf automake libtool pkg-config gettext"
-
-    eval $(${DEP_BREW}bin/brew shellenv)
-
-    OPENSSL=$(${DEP_BREW}bin/brew --prefix openssl)
-
-    $PYTHON_ARCH_COMMAND brew install $DEPS
-  ;;
-
-  #
-  # virtual environments
-  #
-  "python-versions")
-    show_all_python_versions
-  ;;
-  "python-uninstall")
-    shift
-    version=$1
-
-    exec pyenv uninstall $version
-  ;;
-  "project-virtual")
-    install_project_virtualenv $PYTHON_VERSION "${VIRTUAL_PREFIX}_dev" "${VIRTUAL_PREFIX}_test" || exit 1
-
-    echo "you need to run switch_dev, switch_test, or switch_release to activate the new environments."
-    ;;
-  "global-virtual")
-    shift
-    NAME="$1"
-
-    VERSION="${2:-$PYTHON_VERSION}"
-
-    if [[ -z "$NAME" ]]
-    then
-      echo "global-virtual NAME (second argument) is missing."
-      exit 1
-    fi
-
-    if [[ -z "$VERSION" ]]
-    then
-      echo "global-virtual: VERSION (first argument) is missing."
-      exit 1
-    fi
-
-    install_project_virtualenv "$VERSION" "$NAME" || exit 1
-
-    echo "you need to run \"switch_global $NAME\" to activate the new environment."
-    ;;
-  "virtual-destroy")
-    shift
-
-    if [[ -z $1 ]]
-    then
-      echo "pythonsh: give dev|test|release as the only argument of which env to delete"
-      exit 1
-    fi
-
-    pyenv virtualenv-delete "${VIRTUAL_PREFIX}_${1}"
-    ;;
-  "project-destroy")
-    pyenv virtualenv-delete "${VIRTUAL_PREFIX}_dev"
-    pyenv virtualenv-delete "${VIRTUAL_PREFIX}_test"
-
-    pyenv virtualenv-delete "${VIRTUAL_PREFIX}_release"
-    ;;
-  "global-destroy")
-    shift
-    NAME=$1
-
-    if ! pyenv virtualenv-delete $NAME
-    then
-      echo "delete of global virtualenv $NAME FAILED!"
-      exit 1
-    fi
-
-    exit 0
-    ;;
-  "virtual-list")
-    pyenv virtualenvs
-    ;;
-  "virtual-current")
-    current=`pyenv virtualenvs | grep -E '^\*'`
-
-    if [[ -z $current ]]
-    then
-      echo >/dev/stderr "pythonsh virtual-current: no virtualenv activated."
-      exit 1
-    fi
-
-    echo "$current" | cut -d ' ' -f 2
-    ;;
-  #
-  # initialization commands
-  #
-  "minimal")
-    check_python_environment
-
-    test -e pytest.ini || cp ${PYTHONSH_BASE}pytest.ini .
-
-    test -d ${PYTHONSH_BOOTSTRAP} || mkdir ${PYTHONSH_BOOTSTRAP}
-
-    pipfile="${PYTHONSH_BOOTSTRAP}/Pipfile"
-
-    echo >/dev/stderr "pythonsh: bootstrap Pipfile = $pipfile"
-
-    pyenv exec python -m pip install pipenv ; PIPENV_PIPFILE="$pipfile" pyenv exec pipenv install --clear --dev
-    ;;
-  "bootstrap")
-    $0 minimal || exit 1
-
-    # remove the un-needed minimal Pipfile.lock
-    test -f pythonsh/Pipfile.lock && rm pythonsh/Pipfile.lock
-
-    # generate the initial pipfile getting deps out of the source tree
-    $0 pipfile >Pipfile || exit 1
-
-    # do the basic install
-    $0 all || exit 1
-
-    # get all the pipfiles even in site-dir from installed packages
-    $0 pipfile >Pipfile || exit 1
-
-    $0 update || exit 1
-
-    echo >/dev/stderr "pythonsh: bootstrap complete"
-    ;;
-  "test-install")
-    # only use lockfile and dont install dev-packages, evidently sync
-    # does install dev-packages
-
-    pyenv exec python -m pip install pipenv
-
-    pipenv install --ignore-pipfile
-
-    echo >/dev/stderr "pythonsh: test-deps complete"
-    ;;
-  "emacs-install")
-      pipenv install --dev python-lsp-server
-    ;;
-  "pipfile")
-    find_deps
-    find_catpip
-
-    eval "pyenv exec python $catpip pipfile $pipdirs"
-    ;;
-  "dockerfile")
-    find_deps
-    find_catpip
-
-    eval "pyenv exec python $catpip dockerfile $pipdirs"
-    ;;
-  "project")
-    find_deps
-    find_catpip
-
-    eval "pyenv exec python $catpip project $pipdirs"
-    ;;
-
-  #
-  # python commands
-  #
-  "site")
-    pyenv exec python -c 'import site; print(site.getsitepackages()[0])'
-    ;;
-  "test")
-    shift
-    pyenv exec python -m pytest tests $@
-    ;;
-  "show-paths")
-    shift
-    pyenv exec python -c "import sys; print(sys.path)"
-    ;;
-  "add-paths")
-    shift
-    add_src
-    pyenv exec python -c "import sys; print(sys.path)"
-    ;;
-  "rm-paths")
-    shift
-    remove_src
-    pyenv exec python -c "import sys; print(sys.path)"
-    ;;
-  "python")
-    shift
-    if [[ -f  env.variables ]]
-    then
-      source env.variables
-    fi
-
-    exec pyenv exec python $@
-    ;;
-  "repl")
-    shift
-
-    if [[ -f env.variables ]]
-    then
-      source env.variables
-    fi
-
-    exec pyenv exec ptpython $@
-    ;;
-  "run")
-    shift
-
-    if [[ -f env.variables ]]
-    then
-      source env.variables
-    fi
-
-    exec pyenv exec $@
-    ;;
-
-  "pylsp")
-      shift
-   exec $0 run pylsp $@
-   ;;
-  #
-  # packages
-  #
-
-  "versions")
-    pyenv version
-    pyenv exec python --version
-    pipenv graph
-    ;;
-  "locked")
-    pipenv sync
-    ;;
-  "all")
-    test -f Pipfile.lock || touch Pipfile.lock
-
-    pipenv install --dev
-
-    pyenv rehash
-    pipenv lock
-    ;;
-  "update")
-    pipenv update
-
-    pyenv rehash
-    pipenv lock
-
-    pipenv check
-    ;;
-  "remove")
-    shift
-    pipenv uninstall $@
-    ;;
-  "list")
-    pipenv graph
-    ;;
-  "build")
-    pipenv check
-
-    $0 project >pyproject.toml
-
-    pyenv exec python -m build
-    ;;
-  "publish")
-    pyenv exec twine upload --repository-url http://cracker.wifi:8080 dist/*
-    ;;
-  "buildset")
-    build_buildset
-    ;;
-  "mkrelease")
-    deactivate_any
-
-    release_env="${VIRTUAL_PREFIX}_release"
-
-    if pyenv virtualenvs | grep $release_env
-    then
-      echo >/dev/stderr "deleting previous buildset environment $release_env"
-      pyenv virtualenv-delete $release_env
-    fi
-
-    install_project_virtualenv $PYTHON_VERSION "$release_env" || exit 1
-    ;;
-  "simple")
-    shift
-
-    PKG=$1
-    shift
-
-    if [[ -z $PKG ]]
-    then
-      echo >/dev/stderr "pythonsh: simple - no pkg or packages given"
-    fi
-
-    pyenv exec python -m pip install $PKG $@
-    ;;
-  "mkrunner")
-    shift
-
-    shdir=`dirname $0`
-
-    dist="${shdir}/bin/mkrunner.sh"
-
-    if [[ -f $dist ]]
-    then
-      $dist $@
-      exit 0
-    fi
-
-    internal="${shdir}/../bin/mkrunner.sh"
-
-    if [[ -f $internal ]]
-    then
-      $internal $@
-      exit 0
-    fi
-
-    echo >/dev/stderr "pythonsh: could not find mkrunner.sh"
-    exit 1
-    ;;
-
-  #
-  # docker
-  #
-
-  "mklauncher")
-    shift
-
-    command -v mklauncher.sh >/dev/null 2>&1
-
-    if [[ $? -ne 0 ]]
-    then
-      echo >/dev/stderr "pythonsh: could not find mklauncher.sh"
-      exit 1
-    fi
-
-    if [[ -z $1 ]]
-    then
-      echo >/dev/stderr "pythonsh: no program given for mklauncher"
-      exit 1
-    fi
-
-    mklauncher.sh $@
-    ;;
-  "docker-update")
-    # copy pythonsh files
-    cp py.sh python.sh docker/
-    cp python.sh docker/python.sh
-
-    # tangle the docker file
-    (cd docker && org-compile.sh docker.org)
-    mkdocker.sh "${DOCKER_VERSION}" >docker/Dockerfile
+    "version")
+        echo "pythonsh version is: 1.1.1"
+        ;;
+    "tools-python")
+
+        echo >/dev/stderr "pythonsh: installing tools for python"
+
+        TOOLS="$HOME/tools/"
+        PYENV_ROOT="$TOOLS/pyenv"
+
+        test -d "$TOOLS/local" || mkdir -p "$TOOLS/local"
+
+        if test -d $PYENV_ROOT && test -d $PYENV_ROOT/.git
+        then
+            echo >/dev/stderr "pythonsh: updating PYENV_ROOT=${PYENV_ROOT}"
+            (cd $PYENV_ROOT && git pull)
+        else
+            echo /dev/stderr "pythonsh: cloning pyenv into PYENV_ROOT=${PYENV_ROOT}"
+            git clone https://github.com/pyenv/pyenv.git $PYENV_ROOT
+        fi
+
+        VIRTUAL="$TOOLS/pyenv-virtual"
+        echo >/dev/stderr "pythonsh: installing pyenv-virtual for UNIX in ${VIRTUAL}"
+
+        if test -d $VIRTUAL && test -d "$VIRTUAL/.git"
+        then
+            echo >/dev/stderr "pythonsh: updating pyenv-virtual"
+            (cd $VIRTUAL && git pull && export PREFIX="$TOOLS/local" && ./install.sh)
+        else
+            echo >/dev/stderr "pythonsh: cloning pyenv-virtual into ${VIRTUAL}"
+            git clone https://github.com/pyenv/pyenv-virtualenv.git $VIRTUAL
+            (cd $VIRTUAL && export PREFIX="$TOOLS/local" && ./install.sh)
+        fi
+        ;;
+    
+    "dependencies-python")
+        DEPS="gnutls openssl readline ncurses gcc autoconf automake libtool pkg-config gettext"
+
+        eval $(${DEP_BREW}bin/brew shellenv)
+
+        OPENSSL=$(${DEP_BREW}bin/brew --prefix openssl)
+
+        $PYTHON_ARCH_COMMAND brew install $DEPS
+        ;;
 
     #
-    # copy over and generate run in environment scripts
+    # virtual environments
+    #
+    "python-versions")
+        show_all_python_versions
+        ;;
+    "python-uninstall")
+        shift
+        version=$1
+
+        exec pyenv uninstall $version
+        ;;
+    "project-virtual")
+        install_project_virtualenv $PYTHON_VERSION "${VIRTUAL_PREFIX}_dev" "${VIRTUAL_PREFIX}_test" || exit 1
+
+        echo "you need to run switch_dev, switch_test, or switch_release to activate the new environments."
+        ;;
+    "global-virtual")
+        shift
+        NAME="$1"
+
+        VERSION="${2:-$PYTHON_VERSION}"
+
+        if [[ -z "$NAME" ]]
+        then
+            echo "global-virtual NAME (second argument) is missing."
+            exit 1
+        fi
+
+        if [[ -z "$VERSION" ]]
+        then
+            echo "global-virtual: VERSION (first argument) is missing."
+            exit 1
+        fi
+
+        install_project_virtualenv "$VERSION" "$NAME" || exit 1
+
+        echo "you need to run \"switch_global $NAME\" to activate the new environment."
+        ;;
+    "virtual-destroy")
+        shift
+
+        if [[ -z $1 ]]
+        then
+            echo "pythonsh: give dev|test|release as the only argument of which env to delete"
+            exit 1
+        fi
+
+        pyenv virtualenv-delete "${VIRTUAL_PREFIX}_${1}"
+        ;;
+    "project-destroy")
+        pyenv virtualenv-delete "${VIRTUAL_PREFIX}_dev"
+        pyenv virtualenv-delete "${VIRTUAL_PREFIX}_test"
+
+        pyenv virtualenv-delete "${VIRTUAL_PREFIX}_release"
+        ;;
+    "global-destroy")
+        shift
+        NAME=$1
+
+        if ! pyenv virtualenv-delete $NAME
+        then
+            echo "delete of global virtualenv $NAME FAILED!"
+            exit 1
+        fi
+
+        exit 0
+        ;;
+    "virtual-list")
+        pyenv virtualenvs
+        ;;
+    "virtual-current")
+        current=`pyenv virtualenvs | grep -E '^\*'`
+
+        if [[ -z $current ]]
+        then
+            echo >/dev/stderr "pythonsh virtual-current: no virtualenv activated."
+            exit 1
+        fi
+
+        echo "$current" | cut -d ' ' -f 2
+        ;;
+    #
+    # initialization commands
+    #
+    "minimal")
+        check_python_environment
+
+        test -e pytest.ini || cp ${PYTHONSH_BASE}pytest.ini .
+
+        test -d ${PYTHONSH_BOOTSTRAP} || mkdir ${PYTHONSH_BOOTSTRAP}
+
+        pipfile="${PYTHONSH_BOOTSTRAP}/Pipfile"
+
+        echo >/dev/stderr "pythonsh: bootstrap Pipfile = $pipfile"
+
+        pyenv exec python -m pip install pipenv ; PIPENV_PIPFILE="$pipfile" pyenv exec pipenv install --clear --dev
+        ;;
+    "bootstrap")
+        $0 minimal || exit 1
+
+        # remove the un-needed minimal Pipfile.lock
+        test -f pythonsh/Pipfile.lock && rm pythonsh/Pipfile.lock
+
+        # generate the initial pipfile getting deps out of the source tree
+        $0 pipfile >Pipfile || exit 1
+
+        # do the basic install
+        $0 all || exit 1
+
+        # get all the pipfiles even in site-dir from installed packages
+        $0 pipfile >Pipfile || exit 1
+
+        $0 update || exit 1
+
+        echo >/dev/stderr "pythonsh: bootstrap complete"
+        ;;
+    "test-install")
+        # only use lockfile and dont install dev-packages, evidently sync
+        # does install dev-packages
+
+        pyenv exec python -m pip install pipenv
+
+        pipenv install --ignore-pipfile
+
+        echo >/dev/stderr "pythonsh: test-deps complete"
+        ;;
+    "emacs-install")
+        pipenv install --dev python-lsp-server
+        ;;
+    "pipfile")
+        find_deps
+        find_catpip
+
+        eval "pyenv exec python $catpip pipfile $pipdirs"
+        ;;
+    "dockerfile")
+        find_deps
+        find_catpip
+
+        eval "pyenv exec python $catpip dockerfile $pipdirs"
+        ;;
+    "project")
+        find_deps
+        find_catpip
+
+        eval "pyenv exec python $catpip project $pipdirs"
+        ;;
+
+    #
+    # python commands
+    #
+    "site")
+        pyenv exec python -c 'import site; print(site.getsitepackages()[0])'
+        ;;
+    "test")
+        shift
+        pyenv exec python -m pytest tests $@
+        ;;
+    "show-paths")
+        shift
+        pyenv exec python -c "import sys; print(sys.path)"
+        ;;
+    "add-paths")
+        shift
+        add_src
+        pyenv exec python -c "import sys; print(sys.path)"
+        ;;
+    "rm-paths")
+        shift
+        remove_src
+        pyenv exec python -c "import sys; print(sys.path)"
+        ;;
+    "python")
+        shift
+        if [[ -f  env.variables ]]
+        then
+            source env.variables
+        fi
+
+        exec pyenv exec python $@
+        ;;
+    "repl")
+        shift
+
+        if [[ -f env.variables ]]
+        then
+            source env.variables
+        fi
+
+        exec pyenv exec ptpython $@
+        ;;
+    "run")
+        shift
+
+        if [[ -f env.variables ]]
+        then
+            source env.variables
+        fi
+
+        exec pyenv exec $@
+        ;;
+
+    "pylsp")
+        shift
+        exec $0 run pylsp $@
+        ;;
+    #
+    # packages
     #
 
-    cp bin/run-in-venv.sh docker/
-    cp bin/batch-in-venv.sh docker/install.sh
-    cp bin/run-in-venv.sh docker/install-pipenv.sh
+    "versions")
+        pyenv version
+        pyenv exec python --version
+        pipenv graph
+        ;;
+    "locked")
+        pipenv sync
+        ;;
+    "all")
+        test -f Pipfile.lock || touch Pipfile.lock
 
-    cat >>docker/install.sh <<INSTALLER
+        pipenv install --dev
+
+        pyenv rehash
+        pipenv lock
+        ;;
+    "update")
+        pipenv update
+
+        pyenv rehash
+        pipenv lock
+
+        pipenv check
+        ;;
+    "remove")
+        shift
+        pipenv uninstall $@
+        ;;
+    "list")
+        pipenv graph
+        ;;
+    "build")
+        pipenv check
+
+        $0 project >pyproject.toml
+
+        pyenv exec python -m build
+        ;;
+    "publish")
+        pyenv exec twine upload --repository-url http://cracker.wifi:8080 dist/*
+        ;;
+    "buildset")
+        build_buildset
+        ;;
+    "mkrelease")
+        deactivate_any
+
+        release_env="${VIRTUAL_PREFIX}_release"
+
+        if pyenv virtualenvs | grep $release_env
+        then
+            echo >/dev/stderr "deleting previous buildset environment $release_env"
+            pyenv virtualenv-delete $release_env
+        fi
+
+        install_project_virtualenv $PYTHON_VERSION "$release_env" || exit 1
+        ;;
+    "simple")
+        shift
+
+        PKG=$1
+        shift
+
+        if [[ -z $PKG ]]
+        then
+            echo >/dev/stderr "pythonsh: simple - no pkg or packages given"
+        fi
+
+        pyenv exec python -m pip install $PKG $@
+        ;;
+    "mkrunner")
+        shift
+
+        shdir=`dirname $0`
+
+        dist="${shdir}/bin/mkrunner.sh"
+
+        if [[ -f $dist ]]
+        then
+            $dist $@
+            exit 0
+        fi
+
+        internal="${shdir}/../bin/mkrunner.sh"
+
+        if [[ -f $internal ]]
+        then
+            $internal $@
+            exit 0
+        fi
+
+        echo >/dev/stderr "pythonsh: could not find mkrunner.sh"
+        exit 1
+        ;;
+
+    #
+    # docker
+    #
+
+    "mklauncher")
+        shift
+
+        command -v mklauncher.sh >/dev/null 2>&1
+
+        if [[ $? -ne 0 ]]
+        then
+            echo >/dev/stderr "pythonsh: could not find mklauncher.sh"
+            exit 1
+        fi
+
+        if [[ -z $1 ]]
+        then
+            echo >/dev/stderr "pythonsh: no program given for mklauncher"
+            exit 1
+        fi
+
+        mklauncher.sh $@
+        ;;
+    "docker-update")
+        # copy pythonsh files
+        cp py.sh python.sh docker/
+        cp python.sh docker/python.sh
+
+        # tangle the docker file
+        (cd docker && org-compile.sh docker.org)
+        mkdocker.sh "${DOCKER_VERSION}" >docker/Dockerfile
+
+        #
+        # copy over and generate run in environment scripts
+        #
+
+        cp bin/run-in-venv.sh docker/
+        cp bin/batch-in-venv.sh docker/install.sh
+        cp bin/run-in-venv.sh docker/install-pipenv.sh
+
+        cat >>docker/install.sh <<INSTALLER
 echo "HOME is \$HOME"
 echo "USER is \$USER"
 echo "PWD is \$PWD"
@@ -887,8 +887,8 @@ whoami
 pyenv exec pipenv install
 INSTALLER
 
-    cp bin/batch-in-venv.sh docker/in-venv.sh
-    cat >>docker/in-venv.sh <<VENV
+        cp bin/batch-in-venv.sh docker/in-venv.sh
+        cat >>docker/in-venv.sh <<VENV
 echo "HOME is \$HOME"
 echo "USER is \$USER"
 echo "PWD is \$PWD"
@@ -898,96 +898,96 @@ whoami
 source \$1
 VENV
 
-    # install pipenv
-    echo "pyenv exec python -m pip install pipenv" >>docker/install-pipenv.sh
-   ;;
-   "docker-commit")
-    git add docker/docker.org
+        # install pipenv
+        echo "pyenv exec python -m pip install pipenv" >>docker/install-pipenv.sh
+        ;;
+    "docker-commit")
+        git add docker/docker.org
 
-    timestamp=`date`
-    git commit -m "(update): generated Dockerfile @ \"$timestamp\""
-    ;;
-  "docker-build")
-    $0 check
+        timestamp=`date`
+        git commit -m "(update): generated Dockerfile @ \"$timestamp\""
+        ;;
+    "docker-build")
+        $0 check
 
-    if [[ -z $DOCKER_USER ]]
-    then
-      echo >/dev/stderr "pythonsh - docker: DOCKER_USER needs to be set. exiting."
-      exit 1
-    fi
+        if [[ -z $DOCKER_USER ]]
+        then
+            echo >/dev/stderr "pythonsh - docker: DOCKER_USER needs to be set. exiting."
+            exit 1
+        fi
 
-    if [[ -z $DOCKER_VERSION ]]
-    then
-      echo >/dev/stderr "pythonsh - docker: DOCKER_VERSION needs to be set. exiting."
-      exit 1
-    fi
+        if [[ -z $DOCKER_VERSION ]]
+        then
+            echo >/dev/stderr "pythonsh - docker: DOCKER_VERSION needs to be set. exiting."
+            exit 1
+        fi
 
-    echo "pythonsh - docker: building docker[${DOCKER_VERSION}]"
+        echo "pythonsh - docker: building docker[${DOCKER_VERSION}]"
 
-    (cd docker && dock-build.sh build)
+        (cd docker && dock-build.sh build)
 
-    if [[ $? -ne 0 ]]
-    then
-      echo "docker FAILED! exit code was $?"
-      exit 1
-    fi
+        if [[ $? -ne 0 ]]
+        then
+            echo "docker FAILED! exit code was $?"
+            exit 1
+        fi
 
-    echo "docker build success!: emitting Dockerfile.pythonsh-${DOCKER_VERSION} for this layer"
-    echo "FROM ${DOCKER_USER}/pythonsh:${DOCKER_VERSION}" >Dockerfile.pythonsh-${DOCKER_VERSION}
-    ;;
-  "docker-release")
-    shift
-    MESSAGE=$1
+        echo "docker build success!: emitting Dockerfile.pythonsh-${DOCKER_VERSION} for this layer"
+        echo "FROM ${DOCKER_USER}/pythonsh:${DOCKER_VERSION}" >Dockerfile.pythonsh-${DOCKER_VERSION}
+        ;;
+    "docker-release")
+        shift
+        MESSAGE=$1
 
-    if [[ -z $MESSAGE ]]
-    then
-      echo >/dev/stderr "pythonsh docker-release - a message argument is missing."
-      exit 1
-    fi
+        if [[ -z $MESSAGE ]]
+        then
+            echo >/dev/stderr "pythonsh docker-release - a message argument is missing."
+            exit 1
+        fi
 
-    release="releases/docker-${DOCKER_VERSION}.tar"
+        release="releases/docker-${DOCKER_VERSION}.tar"
 
-    test -d releases || mkdir releases
+        test -d releases || mkdir releases
 
-    tar cf $release docker/
-    git add $release
+        tar cf $release docker/
+        git add $release
 
-    git commit -m "Docker ${DOCKER_VERSION} release"
+        git commit -m "Docker ${DOCKER_VERSION} release"
 
-    git tag -a "docker-${DOCKER_VERSION}" -m "$MESSAGE"
-    ;;
-  "clean")
-    find . -name '*.egg-info' -type d -print | xargs rm -r
-    find . -name '__pycache__' -type d -print | xargs rm -r
+        git tag -a "docker-${DOCKER_VERSION}" -m "$MESSAGE"
+        ;;
+    "clean")
+        find . -name '*.egg-info' -type d -print | xargs rm -r
+        find . -name '__pycache__' -type d -print | xargs rm -r
 
-    test -f pyproject.toml && rm pyproject.toml
-    test -d buildset && rm -r buildset
-    test -d dist && rm -r dist
-    ;;
-  "purge")
-    for cache in $(find . -name '__pycache__' -type d -print)
-    do
-      echo "purging cache: $cache"
-      rm -r $cache
-    done
+        test -f pyproject.toml && rm pyproject.toml
+        test -d buildset && rm -r buildset
+        test -d dist && rm -r dist
+        ;;
+    "purge")
+        for cache in $(find . -name '__pycache__' -type d -print)
+        do
+            echo "purging cache: $cache"
+            rm -r $cache
+        done
 
-    for egg in $(find . -name '*.egg-info' -type d -print)
-    do
-      echo "purging build metadata: $egg"
-      rm -r $egg
-    done
-    ;;
-  "help"|""|*)
-    if [[ -n $2 ]]
-    then
-      filter="$2"
-    else
-      filter='\.*'
-    fi
+        for egg in $(find . -name '*.egg-info' -type d -print)
+        do
+            echo "purging build metadata: $egg"
+            rm -r $egg
+        done
+        ;;
+    "help"|""|*)
+        if [[ -n $2 ]]
+        then
+            filter="$2"
+        else
+            filter='\.*'
+        fi
 
-    echo "filter is $filter"
+        echo "filter is $filter"
 
-    cat <<HELP | grep "$filter"
+        cat <<HELP | grep "$filter"
 py.sh
 
 [tools]
@@ -1081,7 +1081,7 @@ upload     = push main and develop branches and tags to remote
 
 purge      = remove all the __pycache__ dirs
 HELP
-  ;;
+        ;;
 esac
 
 exit 0
